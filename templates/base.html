@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SecureDoc AI - Healthcare Document Privacy System">
+    <title>{% block title %}SecureDoc AI{% endblock %}</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏥</text></svg>">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body class="{% block body_class %}{% endblock %}">
+    {% if is_logged_in %}
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🏥</span>
+                <div class="logo-text">
+                    <span class="logo-title">SecureDoc</span>
+                    <span class="logo-subtitle">AI Privacy System</span>
+                </div>
+            </div>
+            <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 18l-6-6 6-6" />
+                </svg>
+            </button>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section">
+                <span class="nav-section-title">Main Menu</span>
+
+                {% if permissions.get('upload') %}
+                <a href="{{ url_for('index') }}" class="nav-item {% if request.endpoint == 'index' %}active{% endif %}">
+                    <span class="nav-icon">📤</span>
+                    <span class="nav-label">Upload</span>
+                </a>
+                {% endif %}
+
+                {% if permissions.get('dashboard') %}
+                <a href="{{ url_for('dashboard') }}"
+                    class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-label">Dashboard</span>
+                </a>
+                {% endif %}
+            </div>
+
+            {% if permissions.get('admin_panel') %}
+            <div class="nav-section">
+                <span class="nav-section-title">Administration</span>
+
+                <a href="{{ url_for('admin_users') }}"
+                    class="nav-item {% if 'admin' in request.endpoint %}active{% endif %}">
+                    <span class="nav-icon">👥</span>
+                    <span class="nav-label">User Management</span>
+                </a>
+
+                <a href="{{ url_for('admin_audit') }}"
+                    class="nav-item {% if request.endpoint == 'admin_audit' %}active{% endif %}">
+                    <span class="nav-icon">📋</span>
+                    <span class="nav-label">Audit Logs</span>
+                </a>
+            </div>
+            {% endif %}
+
+            <div class="nav-section">
+                <span class="nav-section-title">Account</span>
+
+                <a href="{{ url_for('profile') }}"
+                    class="nav-item {% if request.endpoint == 'profile' %}active{% endif %}">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-label">Profile</span>
+                </a>
+
+                <a href="{{ url_for('logout') }}" class="nav-item nav-logout">
+                    <span class="nav-icon">🚪</span>
+                    <span class="nav-label">Logout</span>
+                </a>
+            </div>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <div class="user-avatar">
+                    {{ current_user.full_name[0] if current_user and current_user.full_name else 'U' }}
+                </div>
+                <div class="user-details">
+                    <span class="user-name">{{ current_user.full_name if current_user else 'User' }}</span>
+                    <span class="user-role badge badge-{{ user_role }}">{{ user_role|capitalize }}</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content" id="mainContent">
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Menu">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12h18M3 6h18M3 18h18" />
+                    </svg>
+                </button>
+                <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
+            </div>
+
+            <div class="topbar-right">
+                <div class="topbar-actions">
+                    <!-- Status Indicator -->
+                    <div class="status-indicator" id="systemStatus" title="System Status">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Online</span>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    {% if permissions.get('upload') %}
+                    <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">
+                        <span>➕</span> New Upload
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible">
+                <span class="alert-icon">
+                    {% if category == 'success' %}✅
+                    {% elif category == 'danger' or category == 'error' %}❌
+                    {% elif category == 'warning' %}⚠️
+                    {% else %}ℹ️{% endif %}
+                </span>
+                <span class="alert-message">{{ message }}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()" aria-label="Close">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Page Content -->
+        <div class="content-wrapper">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Footer -->
+        <footer class="main-footer">
+            <p>SecureDoc AI v1.0 | Academic Project | Running on Raspberry Pi 5</p>
+        </footer>
+    </main>
+
+    {% else %}
+    <!-- Non-authenticated content (login page, public share, etc.) -->
+    <div class="public-wrapper">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages public-flash">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible">
+                <span class="alert-message">{{ message }}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% block public_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p class="loading-text">Processing...</p>
+        </div>
+    </div>
+
+    <!-- Main JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

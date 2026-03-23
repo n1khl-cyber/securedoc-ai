@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - SecureDoc AI{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card stat-primary">
+            <div class="stat-icon">📄</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ doc_stats.total_documents or 0 }}</h3>
+                <p class="stat-label">Total Documents</p>
+            </div>
+            <div class="stat-trend">
+                <span class="trend-badge trend-up">Active</span>
+            </div>
+        </div>
+
+        <div class="stat-card stat-success">
+            <div class="stat-icon">✅</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ doc_stats.redacted_count or 0 }}</h3>
+                <p class="stat-label">Redacted Documents</p>
+            </div>
+            <div class="stat-progress">
+                {% set redact_percent = ((doc_stats.redacted_count or 0) / (doc_stats.total_documents or 1) * 100)|int
+                %}
+                <div class="mini-progress">
+                    <div class="mini-progress-fill" style="width: {{ redact_percent }}%"></div>
+                </div>
+                <span>{{ redact_percent }}%</span>
+            </div>
+        </div>
+
+        <div class="stat-card stat-warning">
+            <div class="stat-icon">🔍</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ pii_stats.total_pii or 0 }}</h3>
+                <p class="stat-label">PII Items Detected</p>
+            </div>
+            <div class="stat-sub">
+                <span>{{ pii_stats.redacted_pii or 0 }} redacted</span>
+            </div>
+        </div>
+
+        <div class="stat-card stat-info">
+            <div class="stat-icon">🔗</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ active_shares or 0 }}</h3>
+                <p class="stat-label">Active Share Links</p>
+            </div>
+            <div class="stat-badge">
+                <span class="badge badge-info">Live</span>
+            </div>
+        </div>
+
+        <div class="stat-card stat-purple">
+            <div class="stat-icon">👥</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ user_count or 0 }}</h3>
+                <p class="stat-label">System Users</p>
+            </div>
+        </div>
+
+        <div class="stat-card stat-dark">
+            <div class="stat-icon">💾</div>
+            <div class="stat-content">
+                <h3 class="stat-value">{{ "%.2f"|format((doc_stats.total_size or 0) / 1024 / 1024) }} MB</h3>
+                <p class="stat-label">Storage Used</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- PII Breakdown Chart -->
+        <div class="col-lg-6">
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">📊</span>
+                        PII Types Breakdown
+                    </h3>
+                </div>
+                <div class="card-body">
+                    {% if pii_breakdown %}
+                    <div class="pii-chart">
+                        {% set colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4',
+                        '#84cc16', '#f97316', '#6366f1'] %}
+                        {% set max_count = pii_breakdown[0].count if pii_breakdown else 1 %}
+
+                        {% for item in pii_breakdown %}
+                        <div class="chart-row">
+                            <div class="chart-label">
+                                <span class="pii-icon">
+                                    {% if item.pii_type == 'AADHAAR' %}🪪
+                                    {% elif item.pii_type == 'PAN' %}💳
+                                    {% elif item.pii_type == 'PHONE' %}📱
+                                    {% elif item.pii_type == 'EMAIL' %}📧
+                                    {% elif item.pii_type == 'NAME' %}👤
+                                    {% elif item.pii_type == 'ADDRESS' %}🏠
+                                    {% elif item.pii_type == 'DATE_OF_BIRTH' %}🎂
+                                    {% elif item.pii_type == 'UHID' %}🏥
+                                    {% elif item.pii_type == 'MEDICAL_CONDITION' %}🩺
+                                    {% elif item.pii_type == 'MEDICATION' %}💊
+                                    {% else %}📄{% endif %}
+                                </span>
+                                {{ item.pii_type|replace('_', ' ')|title }}
+                            </div>
+                            <div class="chart-bar-wrapper">
+                                <div class="chart-bar"
+                                    style="width: {{ (item.count / max_count * 100)|int }}%; background-color: {{ colors[loop.index0 % 10] }}">
+                                </div>
+                                <span class="chart-value">{{ item.count }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-chart">
+                        <p>No PII data available yet</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Document Status -->
+        <div class="col-lg-6">
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">📈</span>
+                        Document Status
+                    </h3>
+                </div>
+                <div class="card-body">
+                    {% if status_breakdown %}
+                    <div class="status-chart">
+                        {% for item in status_breakdown %}
+                        <div class="status-item">
+                            <div class="status-info">
+                                <span class="status-dot status-{{ item.status }}"></span>
+                                <span class="status-name">{{ item.status|replace('_', ' ')|title }}</span>
+                            </div>
+                            <span class="status-count">{{ item.count }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Visual donut representation -->
+                    <div class="status-donut">
+                        {% set total = status_breakdown|sum(attribute='count') %}
+                        {% set status_colors = {'uploaded': '#fbbf24', 'processing': '#60a5fa', 'ocr_complete':
+                        '#a78bfa', 'pii_detected': '#f97316', 'redacted': '#10b981', 'error': '#ef4444'} %}
+
+                        <svg viewBox="0 0 36 36" class="donut-chart">
+                            {% set offset = 25 %}
+                            {% for item in status_breakdown %}
+                            {% set percent = (item.count / total * 100) if total > 0 else 0 %}
+                            <circle class="donut-segment" cx="18" cy="18" r="15.9155" fill="transparent"
+                                stroke="{{ status_colors.get(item.status, '#94a3b8') }}" stroke-width="3"
+                                stroke-dasharray="{{ percent }} {{ 100 - percent }}" stroke-dashoffset="{{ offset }}" />
+                            {% set offset = offset - percent %}
+                            {% endfor %}
+                        </svg>
+                        <div class="donut-center">
+                            <span class="donut-value">{{ total }}</span>
+                            <span class="donut-label">Total</span>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="empty-chart">
+                        <p>No documents uploaded yet</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Recent Documents -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">📁</span>
+                        Recent Documents
+                    </h3>
+                    {% if permissions.get('upload') %}
+                    <a href="{{ url_for('index') }}" class="btn btn-sm btn-primary">View All</a>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if recent_documents %}
+                    <div class="table-wrapper">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Document</th>
+                                    <th>Status</th>
+                                    <th>Uploader</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in recent_documents[:8] %}
+                                <tr>
+                                    <td>
+                                        <div class="doc-name">
+                                            <span class="doc-icon">
+                                                {% if doc.file_type == 'pdf' %}📕
+                                                {% elif doc.file_type in ['png', 'jpg', 'jpeg'] %}🖼️
+                                                {% else %}📄{% endif %}
+                                            </span>
+                                            <span title="{{ doc.original_filename }}">
+                                                {{ doc.original_filename[:25] }}{% if doc.original_filename|length > 25
+                                                %}...{% endif %}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge status-{{ doc.status }}">
+                                            {{ doc.status|replace('_', ' ')|title }}
+                                        </span>
+                                    </td>
+                                    <td>{{ doc.uploader_name or 'Unknown' }}</td>
+                                    <td>{{ doc.uploaded_at[:10] if doc.uploaded_at else 'N/A' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="empty-state">
+                        <div class="empty-icon">📁</div>
+                        <p>No documents yet</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">📋</span>
+                        Recent Activity
+                    </h3>
+                    {% if permissions.get('view_audit') %}
+                    <a href="{{ url_for('admin_audit') }}" class="btn btn-sm btn-outline">View All</a>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if recent_activity %}
+                    <div class="activity-feed">
+                        {% for log in recent_activity[:10] %}
+                        <div class="activity-item">
+                            <div class="activity-icon">
+                                {% if 'login' in log.action %}🔐
+                                {% elif 'logout' in log.action %}🚪
+                                {% elif 'upload' in log.action %}📤
+                                {% elif 'process' in log.action %}⚙️
+                                {% elif 'redact' in log.action %}✏️
+                                {% elif 'share' in log.action %}🔗
+                                {% elif 'download' in log.action %}⬇️
+                                {% elif 'user' in log.action %}👤
+                                {% else %}📌{% endif %}
+                            </div>
+                            <div class="activity-content">
+                                <p class="activity-text">
+                                    <strong>{{ log.full_name or log.username or 'System' }}</strong>
+                                    {{ log.action|replace('_', ' ') }}
+                                </p>
+                                <span class="activity-time">{{ log.timestamp[:16] if log.timestamp else '' }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state">
+                        <div class="empty-icon">📋</div>
+                        <p>No recent activity</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Status -->
+    <div class="card system-status-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <span class="title-icon">🖥️</span>
+                System Status
+            </h3>
+            <button class="btn btn-sm btn-outline" id="refreshStatus">🔄 Refresh</button>
+        </div>
+        <div class="card-body">
+            <div class="status-grid">
+                <div class="status-item" id="statusApp">
+                    <div class="status-indicator">
+                        <span class="status-dot online"></span>
+                    </div>
+                    <div class="status-info">
+                        <h4>Flask Application</h4>
+                        <p>Running on port 5555</p>
+                    </div>
+                </div>
+
+                <div class="status-item" id="statusDb">
+                    <div class="status-indicator">
+                        <span class="status-dot online"></span>
+                    </div>
+                    <div class="status-info">
+                        <h4>SQLite Database</h4>
+                        <p>Connected</p>
+                    </div>
+                </div>
+
+                <div class="status-item" id="statusOllama">
+                    <div class="status-indicator">
+                        <span class="status-dot checking"></span>
+                    </div>
+                    <div class="status-info">
+                        <h4>Ollama (LLM)</h4>
+                        <p>Checking...</p>
+                    </div>
+                </div>
+
+                <div class="status-item" id="statusOcr">
+                    <div class="status-indicator">
+                        <span class="status-dot online"></span>
+                    </div>
+                    <div class="status-info">
+                        <h4>Tesseract OCR</h4>
+                        <p>Available</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Check system status
+        async function checkStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                // Update Ollama status
+                const ollamaStatus = document.querySelector('#statusOllama .status-dot');
+                const ollamaText = document.querySelector('#statusOllama .status-info p');
+
+                if (data.ollama === 'connected') {
+                    ollamaStatus.className = 'status-dot online';
+                    ollamaText.textContent = 'Llama 3.2 1B Ready';
+                } else {
+                    ollamaStatus.className = 'status-dot offline';
+                    ollamaText.textContent = 'Not connected';
+                }
+
+                // Update DB status
+                const dbStatus = document.querySelector('#statusDb .status-dot');
+                const dbText = document.querySelector('#statusDb .status-info p');
+
+                if (data.database === 'connected') {
+                    dbStatus.className = 'status-dot online';
+                    dbText.textContent = 'Connected';
+                } else {
+                    dbStatus.className = 'status-dot offline';
+                    dbText.textContent = 'Error';
+                }
+
+            } catch (error) {
+                console.error('Status check failed:', error);
+            }
+        }
+
+        // Initial check
+        checkStatus();
+
+        // Refresh button
+        document.getElementById('refreshStatus')?.addEventListener('click', checkStatus);
+
+        // Auto-refresh every 30 seconds
+        setInterval(checkStatus, 30000);
+    });
+</script>
+{% endblock %}

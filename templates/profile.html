@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - SecureDoc AI{% endblock %}
+
+{% block page_title %}Profile Settings{% endblock %}
+
+{% block content %}
+<div class="profile-page">
+    <div class="row">
+        <!-- Profile Info Card -->
+        <div class="col-lg-4">
+            <div class="card profile-card">
+                <div class="card-body text-center">
+                    <div class="profile-avatar">
+                        {{ user.full_name[0] if user.full_name else user.username[0] }}
+                    </div>
+                    <h2 class="profile-name">{{ user.full_name or user.username }}</h2>
+                    <span class="badge badge-{{ user.role }} badge-lg">{{ user.role|capitalize }}</span>
+
+                    <div class="profile-stats">
+                        <div class="stat">
+                            <span class="stat-value">{{ user.username }}</span>
+                            <span class="stat-label">Username</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-value">{{ user.last_login[:10] if user.last_login else 'Never' }}</span>
+                            <span class="stat-label">Last Login</span>
+                        </div>
+                        <div class="stat">
+                            <span class="stat-value">{{ user.created_at[:10] if user.created_at else 'N/A' }}</span>
+                            <span class="stat-label">Member Since</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Role Permissions -->
+            <div class="card permissions-card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">🔐</span>
+                        Your Permissions
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <ul class="permissions-list">
+                        <li class="{% if permissions.get('upload') %}granted{% else %}denied{% endif %}">
+                            <span class="perm-icon">{% if permissions.get('upload') %}✅{% else %}❌{% endif %}</span>
+                            <span class="perm-label">Upload Documents</span>
+                        </li>
+                        <li class="{% if permissions.get('edit') %}granted{% else %}denied{% endif %}">
+                            <span class="perm-icon">{% if permissions.get('edit') %}✅{% else %}❌{% endif %}</span>
+                            <span class="perm-label">Edit & Redact</span>
+                        </li>
+                        <li class="{% if permissions.get('dashboard') %}granted{% else %}denied{% endif %}">
+                            <span class="perm-icon">{% if permissions.get('dashboard') %}✅{% else %}❌{% endif %}</span>
+                            <span class="perm-label">View Dashboard</span>
+                        </li>
+                        <li class="{% if permissions.get('share') %}granted{% else %}denied{% endif %}">
+                            <span class="perm-icon">{% if permissions.get('share') %}✅{% else %}❌{% endif %}</span>
+                            <span class="perm-label">Share Documents</span>
+                        </li>
+                        <li class="{% if permissions.get('admin_panel') %}granted{% else %}denied{% endif %}">
+                            <span class="perm-icon">{% if permissions.get('admin_panel') %}✅{% else %}❌{% endif
+                                %}</span>
+                            <span class="perm-label">Admin Panel</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Forms -->
+        <div class="col-lg-8">
+            <!-- Update Profile -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">👤</span>
+                        Update Profile
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('profile') }}">
+                        <input type="hidden" name="action" value="update_profile">
+
+                        <div class="form-row">
+                            <div class="form-group col-md-6">
+                                <label for="full_name" class="form-label">Full Name</label>
+                                <input type="text" id="full_name" name="full_name" class="form-input"
+                                    value="{{ user.full_name or '' }}" placeholder="Enter your full name">
+                            </div>
+                            <div class="form-group col-md-6">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" id="email" name="email" class="form-input"
+                                    value="{{ user.email or '' }}" placeholder="Enter your email">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-input" value="{{ user.username }}" disabled>
+                            <small class="form-help">Username cannot be changed</small>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">
+                                <span>💾</span> Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Change Password -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">🔑</span>
+                        Change Password
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('profile') }}" id="passwordForm">
+                        <input type="hidden" name="action" value="change_password">
+
+                        <div class="form-group">
+                            <label for="old_password" class="form-label">Current Password</label>
+                            <input type="password" id="old_password" name="old_password" class="form-input" required
+                                placeholder="Enter current password">
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group col-md-6">
+                                <label for="new_password" class="form-label">New Password</label>
+                                <input type="password" id="new_password" name="new_password" class="form-input" required
+                                    minlength="6" placeholder="Enter new password">
+                            </div>
+                            <div class="form-group col-md-6">
+                                <label for="confirm_password" class="form-label">Confirm Password</label>
+                                <input type="password" id="confirm_password" name="confirm_password" class="form-input"
+                                    required minlength="6" placeholder="Confirm new password">
+                            </div>
+                        </div>
+
+                        <div class="password-requirements">
+                            <p class="requirements-title">Password Requirements:</p>
+                            <ul>
+                                <li>Minimum 6 characters</li>
+                                <li>No leading or trailing spaces</li>
+                            </ul>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-warning">
+                                <span>🔐</span> Change Password
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            {% if activity %}
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">📋</span>
+                        Recent Activity
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="activity-list">
+                        {% for log in activity[:10] %}
+                        <div class="activity-item">
+                            <div class="activity-icon">
+                                {% if 'login' in log.action %}🔐
+                                {% elif 'upload' in log.action %}📤
+                                {% elif 'redact' in log.action %}✏️
+                                {% elif 'share' in log.action %}🔗
+                                {% elif 'download' in log.action %}⬇️
+                                {% else %}📌{% endif %}
+                            </div>
+                            <div class="activity-content">
+                                <p class="activity-action">{{ log.action|replace('_', ' ')|title }}</p>
+                                <p class="activity-details">{{ log.details or 'No details' }}</p>
+                            </div>
+                            <div class="activity-time">
+                                {{ log.timestamp[:16] if log.timestamp else '' }}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Password confirmation validation
+        const passwordForm = document.getElementById('passwordForm');
+        const newPassword = document.getElementById('new_password');
+        const confirmPassword = document.getElementById('confirm_password');
+
+        passwordForm.addEventListener('submit', function (e) {
+            if (newPassword.value !== confirmPassword.value) {
+                e.preventDefault();
+                alert('New passwords do not match!');
+                confirmPassword.focus();
+            }
+        });
+
+        confirmPassword.addEventListener('input', function () {
+            if (this.value !== newPassword.value) {
+                this.setCustomValidity('Passwords do not match');
+            } else {
+                this.setCustomValidity('');
+            }
+        });
+    });
+</script>
+{% endblock %}

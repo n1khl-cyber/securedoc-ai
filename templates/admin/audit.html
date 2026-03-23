@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Logs - SecureDoc AI{% endblock %}
+
+{% block page_title %}Audit Logs{% endblock %}
+
+{% block content %}
+<div class="audit-page">
+    <!-- Filters -->
+    <div class="card filter-card">
+        <div class="card-body">
+            <form method="GET" action="{{ url_for('admin_audit') }}" class="filter-form">
+                <div class="filter-group">
+                    <label for="action" class="form-label">Filter by Action</label>
+                    <select name="action" id="action" class="form-input form-select">
+                        <option value="">All Actions</option>
+                        {% for action in actions %}
+                        <option value="{{ action }}" {% if action==current_filter %}selected{% endif %}>
+                            {{ action|replace('_', ' ')|title }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="limit" class="form-label">Show</label>
+                    <select name="limit" id="limit" class="form-input form-select">
+                        <option value="50" {% if request.args.get('limit', '100' )=='50' %}selected{% endif %}>50
+                            entries</option>
+                        <option value="100" {% if request.args.get('limit', '100' )=='100' %}selected{% endif %}>100
+                            entries</option>
+                        <option value="200" {% if request.args.get('limit')=='200' %}selected{% endif %}>200 entries
+                        </option>
+                        <option value="500" {% if request.args.get('limit')=='500' %}selected{% endif %}>500 entries
+                        </option>
+                    </select>
+                </div>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <span>🔍</span> Apply Filter
+                    </button>
+                    <a href="{{ url_for('admin_audit') }}" class="btn btn-outline">
+                        Clear
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Audit Logs Table -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <span class="title-icon">📋</span>
+                System Audit Log
+            </h2>
+            <span class="badge badge-info">{{ logs|length }} entries</span>
+        </div>
+
+        <div class="card-body">
+            {% if logs %}
+            <div class="table-wrapper">
+                <table class="table audit-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Resource</th>
+                            <th>Details</th>
+                            <th>IP Address</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                        <tr class="audit-row action-{{ log.action|replace('_', '-') }}">
+                            <td>
+                                <span class="timestamp">{{ log.timestamp[:19] if log.timestamp else 'N/A' }}</span>
+                            </td>
+                            <td>
+                                <span class="user-badge">
+                                    {% if log.username %}
+                                    {{ log.username }}
+                                    {% elif log.full_name %}
+                                    {{ log.full_name }}
+                                    {% else %}
+                                    <em>System</em>
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="action-badge action-{{ log.action.split('_')[0] }}">
+                                    {% if 'login' in log.action %}🔐
+                                    {% elif 'logout' in log.action %}🚪
+                                    {% elif 'upload' in log.action %}📤
+                                    {% elif 'process' in log.action %}⚙️
+                                    {% elif 'redact' in log.action %}✏️
+                                    {% elif 'share' in log.action %}🔗
+                                    {% elif 'download' in log.action %}⬇️
+                                    {% elif 'user' in log.action %}👤
+                                    {% elif 'password' in log.action %}🔑
+                                    {% else %}📌{% endif %}
+                                    {{ log.action|replace('_', ' ')|title }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if log.resource_type %}
+                                <span class="resource-badge">
+                                    {{ log.resource_type }}: {{ log.resource_id or '-' }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="details-text" title="{{ log.details or '' }}">
+                                    {{ log.details[:50] if log.details else '-' }}{% if log.details and
+                                    log.details|length > 50 %}...{% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <code class="ip-address">{{ log.ip_address or '-' }}</code>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">📋</div>
+                <h3>No Audit Logs Found</h3>
+                <p>No logs match your current filter criteria.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

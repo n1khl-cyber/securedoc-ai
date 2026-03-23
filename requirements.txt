@@ -1,0 +1,33 @@
+# Flask Framework
+Flask==3.0.0
+Flask-Login==0.6.3
+Werkzeug==3.0.1
+
+# Database
+SQLAlchemy==2.0.23
+
+# OCR
+pytesseract==0.3.10
+Pillow==10.1.0
+pdf2image==1.16.3
+
+# Cryptography
+cryptography==41.0.7
+
+# QR Code
+qrcode[pil]==7.4.2
+
+# AI/ML
+ollama==0.1.6
+
+# PDF Processing
+PyPDF2==3.0.1
+reportlab==4.0.7
+
+# Image Processing
+opencv-python==4.8.1.78
+numpy==1.24.3
+
+# Utilities
+python-dotenv==1.0.0
+validators==0.22.0

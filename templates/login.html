@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Login - SecureDoc AI{% endblock %}
+
+{% block body_class %}login-page{% endblock %}
+
+{% block public_content %}
+<div class="login-container">
+    <!-- Decorative Background -->
+    <div class="login-bg">
+        <div class="bg-shape bg-shape-1"></div>
+        <div class="bg-shape bg-shape-2"></div>
+        <div class="bg-shape bg-shape-3"></div>
+    </div>
+
+    <!-- Login Card -->
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">
+                <span class="logo-icon">🏥</span>
+            </div>
+            <h1 class="login-title">SecureDoc AI</h1>
+            <p class="login-subtitle">Healthcare Document Privacy System</p>
+        </div>
+
+        <form class="login-form" method="POST" action="{{ url_for('login') }}" id="loginForm">
+            <div class="form-group">
+                <label for="username" class="form-label">
+                    <span class="label-icon">👤</span>
+                    Username
+                </label>
+                <input type="text" id="username" name="username" class="form-input" placeholder="Enter your username"
+                    autocomplete="username" required autofocus>
+            </div>
+
+            <div class="form-group">
+                <label for="password" class="form-label">
+                    <span class="label-icon">🔒</span>
+                    Password
+                </label>
+                <div class="password-input-wrapper">
+                    <input type="password" id="password" name="password" class="form-input"
+                        placeholder="Enter your password" autocomplete="current-password" required>
+                    <button type="button" class="password-toggle" id="passwordToggle"
+                        aria-label="Toggle password visibility">
+                        <span class="eye-open">👁️</span>
+                        <span class="eye-closed" style="display:none;">🙈</span>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginBtn">
+                <span class="btn-text">Sign In</span>
+                <span class="btn-loader" style="display:none;">
+                    <span class="spinner-sm"></span>
+                </span>
+            </button>
+        </form>
+
+        <div class="login-footer">
+            <div class="login-info">
+                <p class="info-title">🔐 Secure Access</p>
+                <p class="info-text">This system is for authorized personnel only. All access is logged and monitored.
+                </p>
+            </div>
+
+            <div class="login-divider">
+                <span>System Info</span>
+            </div>
+
+            <div class="system-badges">
+                <span class="system-badge">
+                    <span class="badge-icon">🍓</span>
+                    Raspberry Pi 5
+                </span>
+                <span class="system-badge">
+                    <span class="badge-icon">🤖</span>
+                    Llama 3.2 AI
+                </span>
+                <span class="system-badge">
+                    <span class="badge-icon">🔒</span>
+                    AES-256
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Academic Project Badge -->
+    <div class="academic-badge">
+        <p>📚 Academic Project - Embedded Systems + AI/ML + Cryptography</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Password toggle
+        const passwordToggle = document.getElementById('passwordToggle');
+        const passwordInput = document.getElementById('password');
+        const eyeOpen = passwordToggle.querySelector('.eye-open');
+        const eyeClosed = passwordToggle.querySelector('.eye-closed');
+
+        passwordToggle.addEventListener('click', function () {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeOpen.style.display = 'none';
+                eyeClosed.style.display = 'inline';
+            } else {
+                passwordInput.type = 'password';
+                eyeOpen.style.display = 'inline';
+                eyeClosed.style.display = 'none';
+            }
+        });
+
+        // Form submission loading state
+        const loginForm = document.getElementById('loginForm');
+        const loginBtn = document.getElementById('loginBtn');
+
+        loginForm.addEventListener('submit', function () {
+            loginBtn.disabled = true;
+            loginBtn.querySelector('.btn-text').style.display = 'none';
+            loginBtn.querySelector('.btn-loader').style.display = 'inline-flex';
+        });
+    });
+</script>
+{% endblock %}

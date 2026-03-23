@@ -1,0 +1,690 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Document - SecureDoc AI{% endblock %}
+
+{% block page_title %}
+<a href="{{ url_for('index') }}" class="back-link">← Back</a>
+Edit Document: {{ document.original_filename[:40] }}{% if document.original_filename|length > 40 %}...{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="edit-page">
+    <!-- Processing Banner (if needed) -->
+    {% if needs_processing %}
+    <div class="processing-banner" id="processingBanner">
+        <div class="processing-content">
+            <div class="processing-icon">
+                <div class="spinner"></div>
+            </div>
+            <div class="processing-text">
+                <h3>Document Processing Required</h3>
+                <p>Click the button below to extract text and detect PII using AI.</p>
+            </div>
+            <button class="btn btn-primary btn-lg" id="processBtn">
+                <span class="btn-icon">🤖</span>
+                <span class="btn-text">Start AI Processing</span>
+            </button>
+        </div>
+
+        <!-- Processing Progress -->
+        <div class="processing-progress" id="processingProgress" style="display:none;">
+            <div class="progress-steps">
+                <div class="progress-step" id="step1">
+                    <span class="step-icon">📄</span>
+                    <span class="step-label">OCR Extraction</span>
+                    <span class="step-status">Waiting...</span>
+                </div>
+                <div class="progress-step" id="step2">
+                    <span class="step-icon">🤖</span>
+                    <span class="step-label">AI Analysis</span>
+                    <span class="step-status">Waiting...</span>
+                </div>
+                <div class="progress-step" id="step3">
+                    <span class="step-icon">🔍</span>
+                    <span class="step-label">PII Detection</span>
+                    <span class="step-status">Waiting...</span>
+                </div>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="processingFill"></div>
+            </div>
+            <p class="progress-message" id="progressMessage">Initializing...</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Main Edit Interface -->
+    <div class="edit-container {% if needs_processing %}processing-mode{% endif %}" id="editContainer">
+        <div class="row">
+            <!-- Left: Document Preview -->
+            <div class="col-lg-6">
+                <div class="card preview-card">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <span class="title-icon">📄</span>
+                            Document Preview
+                        </h3>
+                        <div class="preview-controls">
+                            <button class="btn btn-sm btn-outline" id="zoomOut" title="Zoom Out">➖</button>
+                            <span class="zoom-level" id="zoomLevel">100%</span>
+                            <button class="btn btn-sm btn-outline" id="zoomIn" title="Zoom In">➕</button>
+                        </div>
+                    </div>
+                    <div class="card-body preview-body">
+                        <div class="document-preview" id="documentPreview">
+                            {% if document.file_type in ['png', 'jpg', 'jpeg', 'bmp', 'tiff'] %}
+                            <img src="{{ url_for('api_document_preview', doc_id=document.id) }}" alt="Document Preview"
+                                class="preview-image" id="previewImage">
+                            {% elif document.file_type == 'pdf' %}
+                            <div class="pdf-preview">
+                                <img src="{{ url_for('api_document_preview', doc_id=document.id) }}" alt="PDF Preview"
+                                    class="preview-image" id="previewImage">
+                                <p class="preview-note">Showing first page preview</p>
+                            </div>
+                            {% else %}
+                            <div class="preview-placeholder">
+                                <span class="placeholder-icon">📄</span>
+                                <p>Preview not available</p>
+                            </div>
+                            {% endif %}
+
+                            <!-- Redaction Overlay -->
+                            <div class="redaction-overlay" id="redactionOverlay"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Document Info -->
+                <div class="card info-card">
+                    <div class="card-body">
+                        <div class="doc-info-grid">
+                            <div class="info-item">
+                                <span class="info-label">File Name</span>
+                                <span class="info-value">{{ document.original_filename }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Type</span>
+                                <span class="info-value">
+                                    <span class="format-badge">{{ document.file_type|upper }}</span>
+                                </span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Size</span>
+                                <span class="info-value">{{ "%.2f"|format(document.file_size / 1024) }} KB</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Status</span>
+                                <span class="info-value">
+                                    <span class="status-badge status-{{ document.status }}">
+                                        {{ document.status|replace('_', ' ')|title }}
+                                    </span>
+                                </span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Pages</span>
+                                <span class="info-value">{{ document.page_count or 1 }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Uploaded</span>
+                                <span class="info-value">{{ document.uploaded_at[:16] if document.uploaded_at else 'N/A'
+                                    }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: PII Detection & Redaction -->
+            <div class="col-lg-6">
+                <div class="card pii-card">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <span class="title-icon">🔍</span>
+                            Detected PII
+                            <span class="pii-count badge badge-primary" id="piiCount">{{ pii_items|length }}</span>
+                        </h3>
+                        <div class="pii-actions">
+                            <button class="btn btn-sm btn-outline" id="selectAll">Select All</button>
+                            <button class="btn btn-sm btn-outline" id="deselectAll">Deselect All</button>
+                        </div>
+                    </div>
+
+                    <div class="card-body pii-body">
+                        {% if pii_items %}
+                        <div class="pii-list" id="piiList">
+                            {% for pii in pii_items %}
+                            <div class="pii-item {% if pii.is_selected %}selected{% endif %}" data-pii-id="{{ pii.id }}"
+                                data-pii-type="{{ pii.pii_type }}" data-original="{{ pii.original_value }}">
+
+                                <div class="pii-checkbox">
+                                    <input type="checkbox" id="pii_{{ pii.id }}" class="pii-select" {% if
+                                        pii.is_selected %}checked{% endif %}>
+                                    <label for="pii_{{ pii.id }}"></label>
+                                </div>
+
+                                <div class="pii-icon">
+                                    {% if pii.pii_type == 'AADHAAR' %}🪪
+                                    {% elif pii.pii_type == 'PAN' %}💳
+                                    {% elif pii.pii_type == 'PHONE' %}📱
+                                    {% elif pii.pii_type == 'EMAIL' %}📧
+                                    {% elif pii.pii_type == 'NAME' %}👤
+                                    {% elif pii.pii_type == 'ADDRESS' %}🏠
+                                    {% elif pii.pii_type == 'DATE_OF_BIRTH' %}🎂
+                                    {% elif pii.pii_type == 'UHID' %}🏥
+                                    {% elif pii.pii_type == 'IFSC' %}🏦
+                                    {% elif pii.pii_type == 'BANK_ACCOUNT' %}💰
+                                    {% elif pii.pii_type == 'MEDICAL_CONDITION' %}🩺
+                                    {% elif pii.pii_type == 'MEDICATION' %}💊
+                                    {% else %}📄{% endif %}
+                                </div>
+
+                                <div class="pii-content">
+                                    <div class="pii-type">{{ pii.pii_type|replace('_', ' ')|title }}</div>
+                                    <div class="pii-value" id="piiValue_{{ pii.id }}">
+                                        {{ pii.masked_value or pii.original_value }}
+                                    </div>
+                                    <div class="pii-original" style="display:none;">
+                                        {{ pii.original_value }}
+                                    </div>
+                                </div>
+
+                                <div class="pii-level">
+                                    <select class="redaction-level" id="level_{{ pii.id }}" data-pii-id="{{ pii.id }}">
+                                        <option value="full" {% if pii.redaction_level=='full' %}selected{% endif %}>
+                                            Full Redact
+                                        </option>
+                                        <option value="last_4" {% if pii.redaction_level=='last_4' %}selected{% endif
+                                            %}>
+                                            Show Last 4
+                                        </option>
+                                        <option value="first_2" {% if pii.redaction_level=='first_2' %}selected{% endif
+                                            %}>
+                                            Show First 2
+                                        </option>
+                                        <option value="none" {% if pii.redaction_level=='none' %}selected{% endif %}>
+                                            Don't Redact
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="pii-empty" id="piiEmpty">
+                            <div class="empty-icon">🔍</div>
+                            <h4>No PII Detected</h4>
+                            <p>{% if needs_processing %}Process the document to detect PII.{% else %}No personally
+                                identifiable information was found in this document.{% endif %}</p>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Redaction Actions -->
+                    <div class="card-footer pii-footer">
+                        <button class="btn btn-primary btn-lg btn-block" id="applyRedactionBtn" {% if not pii_items
+                            %}disabled{% endif %}>
+                            <span class="btn-icon">✏️</span>
+                            <span class="btn-text">Apply Redaction</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Share Section -->
+                <div class="card share-card" id="shareCard">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <span class="title-icon">🔗</span>
+                            Share Document
+                        </h3>
+                    </div>
+
+                    <div class="card-body">
+                        <!-- PIN Protection Toggle -->
+                        <div class="share-option">
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="usePinToggle" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                            <div class="option-content">
+                                <span class="option-label">🔒 Protect with PIN</span>
+                                <span class="option-desc">Auto-generate 4-digit PIN for access</span>
+                            </div>
+                        </div>
+
+                        <!-- PIN Display (shown when toggle is on) -->
+                        <div class="pin-display" id="pinDisplay">
+                            <div class="pin-box">
+                                <span class="pin-label">Generated PIN:</span>
+                                <span class="pin-value" id="pinValue">----</span>
+                                <button class="btn btn-sm btn-outline" id="copyPinBtn" title="Copy PIN">
+                                    📋
+                                </button>
+                            </div>
+                            <p class="pin-note">Share this PIN with the recipient</p>
+                        </div>
+
+                        <!-- Expiry Selection -->
+                        <div class="form-group">
+                            <label class="form-label">Link Expiry</label>
+                            <select class="form-input form-select" id="expirySelect">
+                                <option value="24h">24 Hours</option>
+                                <option value="48h">48 Hours</option>
+                                <option value="7d">7 Days</option>
+                                <option value="never">Never Expires</option>
+                            </select>
+                        </div>
+
+                        <!-- Redacted Document Selection -->
+                        {% if redacted_documents %}
+                        <div class="form-group">
+                            <label class="form-label">Select Version</label>
+                            <select class="form-input form-select" id="redactedDocSelect">
+                                {% for rdoc in redacted_documents %}
+                                <option value="{{ rdoc.id }}">
+                                    {{ rdoc.filename[:30] }} ({{ rdoc.created_at[:16] if rdoc.created_at else 'N/A' }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+
+                        <!-- Generate Link Button -->
+                        <button class="btn btn-success btn-block" id="generateShareBtn" {% if not redacted_documents
+                            %}disabled title="Apply redaction first" {% endif %}>
+                            <span class="btn-icon">🔗</span>
+                            <span class="btn-text">Generate Share Link</span>
+                        </button>
+
+                        <!-- Share Link Result -->
+                        <div class="share-result" id="shareResult" style="display:none;">
+                            <div class="share-link-box">
+                                <input type="text" class="form-input" id="shareLinkInput" readonly>
+                                <button class="btn btn-primary" id="copyLinkBtn">Copy</button>
+                            </div>
+
+                            <div class="qr-code-box">
+                                <img src="" alt="QR Code" id="qrCodeImg">
+                                <p>Scan QR code to access</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Download Section -->
+                <div class="card download-card">
+                    <div class="card-body">
+                        <div class="download-buttons">
+                            <a href="{{ url_for('download_document', doc_id=document.id, doc_type='original') }}"
+                                class="btn btn-outline btn-block">
+                                <span>📥</span> Download Original
+                            </a>
+                            {% if redacted_documents %}
+                            <a href="{{ url_for('download_document', doc_id=document.id, doc_type='redacted') }}"
+                                class="btn btn-primary btn-block">
+                                <span>📥</span> Download Redacted
+                            </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const docId = {{ document.id }
+    };
+    const needsProcessing = {{ 'true' if needs_processing else 'false' }};
+
+    // ========================================
+    // Document Processing
+    // ========================================
+
+    const processBtn = document.getElementById('processBtn');
+    const processingBanner = document.getElementById('processingBanner');
+    const processingProgress = document.getElementById('processingProgress');
+    const editContainer = document.getElementById('editContainer');
+
+    if (processBtn) {
+        processBtn.addEventListener('click', async function () {
+            // Show progress
+            processBtn.style.display = 'none';
+            processingProgress.style.display = 'block';
+
+            updateStep('step1', 'processing', 'Extracting text...');
+            updateProgress(10, 'Running OCR extraction...');
+
+            try {
+                const response = await fetch(`/edit/${docId}/process`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                // Simulate progress updates
+                updateStep('step1', 'complete', 'Complete');
+                updateProgress(40, 'Analyzing with AI...');
+                updateStep('step2', 'processing', 'Analyzing...');
+
+                await new Promise(r => setTimeout(r, 1000));
+
+                updateStep('step2', 'complete', 'Complete');
+                updateProgress(70, 'Detecting PII...');
+                updateStep('step3', 'processing', 'Detecting...');
+
+                const data = await response.json();
+
+                if (data.success) {
+                    updateStep('step3', 'complete', `Found ${data.pii_count} items`);
+                    updateProgress(100, 'Processing complete!');
+
+                    await new Promise(r => setTimeout(r, 1000));
+
+                    // Reload page to show results
+                    window.location.reload();
+                } else {
+                    throw new Error(data.message || 'Processing failed');
+                }
+
+            } catch (error) {
+                console.error('Processing error:', error);
+                updateProgress(0, 'Error: ' + error.message);
+                processBtn.style.display = 'block';
+                processBtn.innerHTML = '<span class="btn-icon">🔄</span><span class="btn-text">Retry Processing</span>';
+            }
+        });
+    }
+
+    function updateStep(stepId, status, text) {
+        const step = document.getElementById(stepId);
+        if (step) {
+            step.className = 'progress-step ' + status;
+            step.querySelector('.step-status').textContent = text;
+        }
+    }
+
+    function updateProgress(percent, message) {
+        const fill = document.getElementById('processingFill');
+        const msg = document.getElementById('progressMessage');
+        if (fill) fill.style.width = percent + '%';
+        if (msg) msg.textContent = message;
+    }
+
+    // ========================================
+    // PII Selection & Redaction
+    // ========================================
+
+    const piiList = document.getElementById('piiList');
+    const selectAllBtn = document.getElementById('selectAll');
+    const deselectAllBtn = document.getElementById('deselectAll');
+    const applyRedactionBtn = document.getElementById('applyRedactionBtn');
+
+    // Select/Deselect All
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function () {
+            document.querySelectorAll('.pii-select').forEach(cb => {
+                cb.checked = true;
+                cb.closest('.pii-item').classList.add('selected');
+            });
+            updatePiiCount();
+        });
+    }
+
+    if (deselectAllBtn) {
+        deselectAllBtn.addEventListener('click', function () {
+            document.querySelectorAll('.pii-select').forEach(cb => {
+                cb.checked = false;
+                cb.closest('.pii-item').classList.remove('selected');
+            });
+            updatePiiCount();
+        });
+    }
+
+    // Individual checkbox handling
+    document.querySelectorAll('.pii-select').forEach(checkbox => {
+        checkbox.addEventListener('change', function () {
+            const item = this.closest('.pii-item');
+            if (this.checked) {
+                item.classList.add('selected');
+            } else {
+                item.classList.remove('selected');
+            }
+            updatePiiCount();
+        });
+    });
+
+    function updatePiiCount() {
+        const selected = document.querySelectorAll('.pii-select:checked').length;
+        const countBadge = document.getElementById('piiCount');
+        if (countBadge) {
+            countBadge.textContent = selected + ' / ' + document.querySelectorAll('.pii-select').length;
+        }
+    }
+
+    // Redaction level change - update preview
+    document.querySelectorAll('.redaction-level').forEach(select => {
+        select.addEventListener('change', async function () {
+            const piiId = this.dataset.piiId;
+            const level = this.value;
+
+            try {
+                const response = await fetch(`/api/pii/${docId}/mask-preview`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ pii_id: parseInt(piiId), level: level })
+                });
+
+                const data = await response.json();
+
+                if (data.masked) {
+                    document.getElementById('piiValue_' + piiId).textContent = data.masked;
+                }
+            } catch (error) {
+                console.error('Preview update failed:', error);
+            }
+        });
+    });
+
+    // Apply Redaction
+    if (applyRedactionBtn) {
+        applyRedactionBtn.addEventListener('click', async function () {
+            const items = [];
+
+            document.querySelectorAll('.pii-item').forEach(item => {
+                const piiId = parseInt(item.dataset.piiId);
+                const selected = item.querySelector('.pii-select').checked;
+                const level = item.querySelector('.redaction-level').value;
+
+                items.push({
+                    id: piiId,
+                    selected: selected,
+                    level: level
+                });
+            });
+
+            // Show loading
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-sm"></span> Applying...';
+
+            try {
+                const response = await fetch(`/edit/${docId}/redact`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ items: items })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showAlert('Redaction applied successfully!', 'success');
+
+                    // Enable share button
+                    const shareBtn = document.getElementById('generateShareBtn');
+                    if (shareBtn) shareBtn.disabled = false;
+
+                    // Reload to show updated state
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    throw new Error(data.message || 'Redaction failed');
+                }
+
+            } catch (error) {
+                console.error('Redaction error:', error);
+                showAlert('Redaction failed: ' + error.message, 'danger');
+            } finally {
+                this.disabled = false;
+                this.innerHTML = '<span class="btn-icon">✏️</span><span class="btn-text">Apply Redaction</span>';
+            }
+        });
+    }
+
+    // ========================================
+    // Share Link Generation
+    // ========================================
+
+    const usePinToggle = document.getElementById('usePinToggle');
+    const pinDisplay = document.getElementById('pinDisplay');
+    const generateShareBtn = document.getElementById('generateShareBtn');
+    const shareResult = document.getElementById('shareResult');
+
+    // Toggle PIN display
+    if (usePinToggle) {
+        usePinToggle.addEventListener('change', function () {
+            pinDisplay.style.display = this.checked ? 'block' : 'none';
+        });
+    }
+
+    // Generate Share Link
+    if (generateShareBtn) {
+        generateShareBtn.addEventListener('click', async function () {
+            const usePin = usePinToggle.checked;
+            const expiry = document.getElementById('expirySelect').value;
+            const redactedDocSelect = document.getElementById('redactedDocSelect');
+            const redactedDocId = redactedDocSelect ? redactedDocSelect.value : null;
+
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-sm"></span> Generating...';
+
+            try {
+                const response = await fetch(`/edit/${docId}/share`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        use_pin: usePin,
+                        expiry: expiry,
+                        redacted_document_id: redactedDocId ? parseInt(redactedDocId) : null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Show PIN if generated
+                    if (data.pin) {
+                        document.getElementById('pinValue').textContent = data.pin;
+                    }
+
+                    // Show share link
+                    document.getElementById('shareLinkInput').value = data.share_url;
+                    document.getElementById('qrCodeImg').src = data.qr_code;
+                    shareResult.style.display = 'block';
+
+                    showAlert('Share link generated successfully!', 'success');
+                } else {
+                    throw new Error(data.message || 'Failed to generate share link');
+                }
+
+            } catch (error) {
+                console.error('Share error:', error);
+                showAlert('Failed to generate share link: ' + error.message, 'danger');
+            } finally {
+                this.disabled = false;
+                this.innerHTML = '<span class="btn-icon">🔗</span><span class="btn-text">Generate Share Link</span>';
+            }
+        });
+    }
+
+    // Copy buttons
+    document.getElementById('copyLinkBtn')?.addEventListener('click', function () {
+        const input = document.getElementById('shareLinkInput');
+        input.select();
+        document.execCommand('copy');
+        this.textContent = 'Copied!';
+        setTimeout(() => this.textContent = 'Copy', 2000);
+    });
+
+    document.getElementById('copyPinBtn')?.addEventListener('click', function () {
+        const pin = document.getElementById('pinValue').textContent;
+        navigator.clipboard.writeText(pin);
+        this.textContent = '✓';
+        setTimeout(() => this.textContent = '📋', 2000);
+    });
+
+    // ========================================
+    // Zoom Controls
+    // ========================================
+
+    let currentZoom = 100;
+    const previewImage = document.getElementById('previewImage');
+    const zoomLevel = document.getElementById('zoomLevel');
+
+    document.getElementById('zoomIn')?.addEventListener('click', function () {
+        if (currentZoom < 200) {
+            currentZoom += 25;
+            updateZoom();
+        }
+    });
+
+    document.getElementById('zoomOut')?.addEventListener('click', function () {
+        if (currentZoom > 50) {
+            currentZoom -= 25;
+            updateZoom();
+        }
+    });
+
+    function updateZoom() {
+        if (previewImage) {
+            previewImage.style.transform = `scale(${currentZoom / 100})`;
+        }
+        if (zoomLevel) {
+            zoomLevel.textContent = currentZoom + '%';
+        }
+    }
+
+    // ========================================
+    // Alert Helper
+    // ========================================
+
+    function showAlert(message, type) {
+        const container = document.querySelector('.flash-messages') || createFlashContainer();
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type} alert-dismissible`;
+        alert.innerHTML = `
+            <span class="alert-icon">${type === 'success' ? '✅' : '❌'}</span>
+            <span class="alert-message">${message}</span>
+            <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+        `;
+        container.appendChild(alert);
+        setTimeout(() => alert.remove(), 5000);
+    }
+
+    function createFlashContainer() {
+        const container = document.createElement('div');
+        container.className = 'flash-messages';
+        document.querySelector('.content-wrapper').prepend(container);
+        return container;
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Documents - SecureDoc AI{% endblock %}
+
+{% block page_title %}Upload Documents{% endblock %}
+
+{% block content %}
+<div class="upload-page">
+    <!-- Upload Section -->
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card upload-card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="title-icon">📤</span>
+                        Upload New Document
+                    </h2>
+                    <p class="card-subtitle">
+                        Upload PDF or image files for PII detection and redaction
+                    </p>
+                </div>
+
+                <div class="card-body">
+                    <!-- Upload Zone -->
+                    <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data"
+                        id="uploadForm">
+                        <div class="upload-zone" id="uploadZone">
+                            <input type="file" name="file" id="fileInput" class="upload-input"
+                                accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp" required>
+
+                            <div class="upload-content">
+                                <div class="upload-icon">
+                                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.5">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="17,8 12,3 7,8" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
+                                </div>
+                                <div class="upload-text">
+                                    <p class="upload-title">Drag & drop files here</p>
+                                    <p class="upload-subtitle">or <span class="upload-browse">browse</span> to upload
+                                    </p>
+                                </div>
+                                <div class="upload-formats">
+                                    <span class="format-badge">PDF</span>
+                                    <span class="format-badge">PNG</span>
+                                    <span class="format-badge">JPG</span>
+                                    <span class="format-badge">TIFF</span>
+                                </div>
+                                <p class="upload-limit">Maximum file size: 50MB</p>
+                            </div>
+
+                            <!-- File Preview -->
+                            <div class="file-preview" id="filePreview" style="display:none;">
+                                <div class="file-info">
+                                    <span class="file-icon" id="fileIcon">📄</span>
+                                    <div class="file-details">
+                                        <p class="file-name" id="fileName">filename.pdf</p>
+                                        <p class="file-size" id="fileSize">0 KB</p>
+                                    </div>
+                                    <button type="button" class="file-remove" id="fileRemove" aria-label="Remove file">
+                                        ✕
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Upload Progress -->
+                        <div class="upload-progress" id="uploadProgress" style="display:none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <p class="progress-text" id="progressText">Uploading... 0%</p>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="upload-actions">
+                            <button type="submit" class="btn btn-primary btn-lg" id="uploadBtn" disabled>
+                                <span class="btn-icon">🚀</span>
+                                <span class="btn-text">Upload & Process</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Info Sidebar -->
+        <div class="col-lg-4">
+            <div class="card info-card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">ℹ️</span>
+                        How It Works
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="steps">
+                        <div class="step">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <h4>Upload</h4>
+                                <p>Select a PDF or image file containing sensitive information</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <h4>AI Detection</h4>
+                                <p>Our AI analyzes the document and detects PII automatically</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <h4>Review & Redact</h4>
+                                <p>Choose redaction level for each PII item (Full, Last 4, First 2)</p>
+                            </div>
+                        </div>
+                        <div class="step">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <h4>Share Securely</h4>
+                                <p>Generate PIN-protected share links with QR codes</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PII Types Card -->
+            <div class="card pii-types-card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <span class="title-icon">🔍</span>
+                        Detected PII Types
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="pii-type-list">
+                        <span class="pii-type"><span class="pii-icon">🪪</span> Aadhaar</span>
+                        <span class="pii-type"><span class="pii-icon">💳</span> PAN Card</span>
+                        <span class="pii-type"><span class="pii-icon">📱</span> Phone</span>
+                        <span class="pii-type"><span class="pii-icon">📧</span> Email</span>
+                        <span class="pii-type"><span class="pii-icon">👤</span> Names</span>
+                        <span class="pii-type"><span class="pii-icon">🏠</span> Address</span>
+                        <span class="pii-type"><span class="pii-icon">🎂</span> DOB</span>
+                        <span class="pii-type"><span class="pii-icon">🏥</span> UHID</span>
+                        <span class="pii-type"><span class="pii-icon">🩺</span> Medical</span>
+                        <span class="pii-type"><span class="pii-icon">💊</span> Medications</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Documents Section -->
+    {% if recent_documents %}
+    <div class="card recent-documents-card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <span class="title-icon">📁</span>
+                Recent Documents
+            </h2>
+            <span class="badge badge-info">{{ recent_documents|length }} files</span>
+        </div>
+
+        <div class="card-body">
+            <div class="documents-table-wrapper">
+                <table class="table documents-table">
+                    <thead>
+                        <tr>
+                            <th>Document</th>
+                            <th>Type</th>
+                            <th>Size</th>
+                            <th>Status</th>
+                            <th>Uploaded</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc in recent_documents %}
+                        <tr>
+                            <td>
+                                <div class="doc-name">
+                                    <span class="doc-icon">
+                                        {% if doc.file_type == 'pdf' %}📕
+                                        {% elif doc.file_type in ['png', 'jpg', 'jpeg'] %}🖼️
+                                        {% else %}📄{% endif %}
+                                    </span>
+                                    <span class="doc-filename" title="{{ doc.original_filename }}">
+                                        {{ doc.original_filename[:30] }}{% if doc.original_filename|length > 30 %}...{%
+                                        endif %}
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="format-badge">{{ doc.file_type|upper }}</span>
+                            </td>
+                            <td>
+                                {{ "%.2f"|format(doc.file_size / 1024) }} KB
+                            </td>
+                            <td>
+                                <span class="status-badge status-{{ doc.status }}">
+                                    {% if doc.status == 'uploaded' %}⏳ Uploaded
+                                    {% elif doc.status == 'processing' %}🔄 Processing
+                                    {% elif doc.status == 'ocr_complete' %}📝 OCR Done
+                                    {% elif doc.status == 'pii_detected' %}🔍 PII Found
+                                    {% elif doc.status == 'redacted' %}✅ Redacted
+                                    {% elif doc.status == 'error' %}❌ Error
+                                    {% else %}{{ doc.status }}{% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="timestamp" title="{{ doc.uploaded_at }}">
+                                    {{ doc.uploaded_at[:16] if doc.uploaded_at else 'N/A' }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    <a href="{{ url_for('edit_document', doc_id=doc.id) }}"
+                                        class="btn btn-sm btn-outline" title="Edit/Redact">
+                                        ✏️ Edit
+                                    </a>
+                                    {% if doc.status == 'redacted' %}
+                                    <a href="{{ url_for('download_document', doc_id=doc.id, doc_type='redacted') }}"
+                                        class="btn btn-sm btn-success" title="Download Redacted">
+                                        ⬇️
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const filePreview = document.getElementById('filePreview');
+        const uploadForm = document.getElementById('uploadForm');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        // File type icons
+        const fileIcons = {
+            'pdf': '📕',
+            'png': '🖼️',
+            'jpg': '🖼️',
+            'jpeg': '🖼️',
+            'tiff': '🖼️',
+            'bmp': '🖼️'
+        };
+
+        // Drag and drop handlers
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, highlight, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, unhighlight, false);
+        });
+
+        function highlight() {
+            uploadZone.classList.add('drag-over');
+        }
+
+        function unhighlight() {
+            uploadZone.classList.remove('drag-over');
+        }
+
+        // Handle drop
+        uploadZone.addEventListener('drop', function (e) {
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect(files[0]);
+            }
+        });
+
+        // Handle file input change
+        fileInput.addEventListener('change', function () {
+            if (this.files.length > 0) {
+                handleFileSelect(this.files[0]);
+            }
+        });
+
+        // Handle file selection
+        function handleFileSelect(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            const allowedTypes = ['pdf', 'png', 'jpg', 'jpeg', 'tiff', 'bmp'];
+
+            if (!allowedTypes.includes(ext)) {
+                showAlert('Invalid file type. Please upload PDF, PNG, JPG, TIFF, or BMP files.', 'danger');
+                resetFileInput();
+                return;
+            }
+
+            if (file.size > 50 * 1024 * 1024) {
+                showAlert('File too large. Maximum size is 50MB.', 'danger');
+                resetFileInput();
+                return;
+            }
+
+            // Update UI
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+            document.getElementById('fileIcon').textContent = fileIcons[ext] || '📄';
+
+            uploadZone.querySelector('.upload-content').style.display = 'none';
+            filePreview.style.display = 'flex';
+            uploadBtn.disabled = false;
+        }
+
+        // Remove file
+        document.getElementById('fileRemove').addEventListener('click', resetFileInput);
+
+        function resetFileInput() {
+            fileInput.value = '';
+            uploadZone.querySelector('.upload-content').style.display = 'flex';
+            filePreview.style.display = 'none';
+            uploadBtn.disabled = true;
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Form submission with progress
+        uploadForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+
+            // Show progress
+            uploadProgress.style.display = 'block';
+            uploadBtn.disabled = true;
+            uploadBtn.innerHTML = '<span class="spinner-sm"></span> Uploading...';
+
+            const xhr = new XMLHttpRequest();
+
+            xhr.upload.addEventListener('progress', function (e) {
+                if (e.lengthComputable) {
+                    const percentComplete = Math.round((e.loaded / e.total) * 100);
+                    progressFill.style.width = percentComplete + '%';
+                    progressText.textContent = 'Uploading... ' + percentComplete + '%';
+                }
+            });
+
+            xhr.addEventListener('load', function () {
+                if (xhr.status === 200 || xhr.status === 302) {
+                    progressText.textContent = 'Upload complete! Redirecting...';
+                    // Redirect to the edit page
+                    window.location.href = xhr.responseURL || '{{ url_for("index") }}';
+                } else {
+                    showAlert('Upload failed. Please try again.', 'danger');
+                    resetUploadState();
+                }
+            });
+
+            xhr.addEventListener('error', function () {
+                showAlert('Upload failed. Please check your connection.', 'danger');
+                resetUploadState();
+            });
+
+            xhr.open('POST', uploadForm.action);
+            xhr.send(formData);
+        });
+
+        function resetUploadState() {
+            uploadProgress.style.display = 'none';
+            progressFill.style.width = '0%';
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<span class="btn-icon">🚀</span><span class="btn-text">Upload & Process</span>';
+        }
+
+        // Show alert helper
+        function showAlert(message, type) {
+            const flashContainer = document.querySelector('.flash-messages') || createFlashContainer();
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} alert-dismissible`;
+            alert.innerHTML = `
+            <span class="alert-message">${message}</span>
+            <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+        `;
+            flashContainer.appendChild(alert);
+
+            setTimeout(() => alert.remove(), 5000);
+        }
+
+        function createFlashContainer() {
+            const container = document.createElement('div');
+            container.className = 'flash-messages';
+            document.querySelector('.content-wrapper').prepend(container);
+            return container;
+        }
+    });
+</script>
+{% endblock %}

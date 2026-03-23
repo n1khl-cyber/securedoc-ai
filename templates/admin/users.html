@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - SecureDoc AI{% endblock %}
+
+{% block page_title %}User Management{% endblock %}
+
+{% block content %}
+<div class="users-page">
+    <!-- Create User Card -->
+    <div class="card create-user-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <span class="title-icon">➕</span>
+                Create New User
+            </h3>
+            <button class="btn btn-sm btn-outline toggle-form" id="toggleCreateForm">
+                <span class="show-text">Show Form</span>
+                <span class="hide-text" style="display:none;">Hide Form</span>
+            </button>
+        </div>
+
+        <div class="card-body create-form-body" id="createFormBody" style="display:none;">
+            <form method="POST" action="{{ url_for('admin_create_user') }}" class="create-user-form">
+                <div class="form-row">
+                    <div class="form-group col-md-4">
+                        <label for="username" class="form-label">Username *</label>
+                        <input type="text" id="username" name="username" class="form-input" required minlength="3"
+                            maxlength="30" pattern="^[a-zA-Z][a-zA-Z0-9_]*$" placeholder="e.g., john_doe">
+                        <small class="form-help">Letters, numbers, underscores. Start with letter.</small>
+                    </div>
+
+                    <div class="form-group col-md-4">
+                        <label for="password" class="form-label">Password *</label>
+                        <input type="password" id="password" name="password" class="form-input" required minlength="6"
+                            placeholder="Minimum 6 characters">
+                    </div>
+
+                    <div class="form-group col-md-4">
+                        <label for="role" class="form-label">Role *</label>
+                        <select id="role" name="role" class="form-input form-select" required>
+                            <option value="">Select Role</option>
+                            {% for role in roles %}
+                            <option value="{{ role }}">{{ role|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group col-md-6">
+                        <label for="full_name" class="form-label">Full Name</label>
+                        <input type="text" id="full_name" name="full_name" class="form-input"
+                            placeholder="e.g., John Doe">
+                    </div>
+
+                    <div class="form-group col-md-6">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" id="email" name="email" class="form-input"
+                            placeholder="e.g., john@example.com">
+                    </div>
+                </div>
+
+                <!-- Role Permissions Preview -->
+                <div class="role-preview" id="rolePreview">
+                    <h4>Role Permissions:</h4>
+                    <div class="permissions-preview" id="permissionsPreview">
+                        <p class="text-muted">Select a role to see permissions</p>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <span>👤</span> Create User
+                    </button>
+                    <button type="reset" class="btn btn-outline">
+                        Clear
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users List -->
+    <div class="card users-list-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <span class="title-icon">👥</span>
+                All Users
+                <span class="badge badge-info">{{ users|length }}</span>
+            </h3>
+
+            <div class="filter-controls">
+                <select class="form-input form-select filter-select" id="roleFilter">
+                    <option value="">All Roles</option>
+                    {% for role in roles %}
+                    <option value="{{ role }}">{{ role|capitalize }}</option>
+                    {% endfor %}
+                </select>
+
+                <select class="form-input form-select filter-select" id="statusFilter">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card-body">
+            {% if users %}
+            <div class="table-wrapper">
+                <table class="table users-table" id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th>Last Login</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr class="user-row" data-role="{{ user.role }}"
+                            data-status="{{ 'active' if user.active else 'inactive' }}">
+                            <td>
+                                <div class="user-cell">
+                                    <div class="user-avatar avatar-{{ user.role }}">
+                                        {{ user.full_name[0] if user.full_name else user.username[0] }}
+                                    </div>
+                                    <div class="user-info">
+                                        <span class="user-name">{{ user.full_name or user.username }}</span>
+                                        <span class="user-username">@{{ user.username }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge badge-{{ user.role }}">
+                                    {% if user.role == 'admin' %}👑{% elif user.role == 'reception' %}📋{% else
+                                    %}👨‍⚕️{% endif %}
+                                    {{ user.role|capitalize }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="email-cell">{{ user.email or '-' }}</span>
+                            </td>
+                            <td>
+                                {% if user.active %}
+                                <span class="status-badge status-active">
+                                    <span class="status-dot"></span> Active
+                                </span>
+                                {% else %}
+                                <span class="status-badge status-inactive">
+                                    <span class="status-dot"></span> Inactive
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="timestamp">
+                                    {{ user.last_login[:10] if user.last_login else 'Never' }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="timestamp">
+                                    {{ user.created_at[:10] if user.created_at else 'N/A' }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    {% if user.id != current_user.id %}
+                                    <!-- Toggle Active -->
+                                    <form method="POST" action="{{ url_for('admin_toggle_user', user_id=user.id) }}"
+                                        class="inline-form">
+                                        <button type="submit" class="btn btn-sm btn-outline"
+                                            title="{{ 'Deactivate' if user.active else 'Activate' }}">
+                                            {% if user.active %}🚫{% else %}✅{% endif %}
+                                        </button>
+                                    </form>
+
+                                    <!-- Delete -->
+                                    <form method="POST" action="{{ url_for('admin_delete_user', user_id=user.id) }}"
+                                        class="inline-form delete-form"
+                                        onsubmit="return confirm('Are you sure you want to delete user {{ user.username }}?');">
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Delete">
+                                            🗑️
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <span class="text-muted">(You)</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">👥</div>
+                <h3>No Users Found</h3>
+                <p>Create your first user using the form above.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Role Descriptions -->
+    <div class="card roles-info-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <span class="title-icon">📋</span>
+                Role Descriptions
+            </h3>
+        </div>
+        <div class="card-body">
+            <div class="roles-grid">
+                <div class="role-card role-admin">
+                    <div class="role-icon">👑</div>
+                    <h4>Admin</h4>
+                    <p>Full system access. Can manage users, view all documents, and configure settings.</p>
+                    <div class="role-permissions">
+                        <span class="perm granted">Upload</span>
+                        <span class="perm granted">Edit</span>
+                        <span class="perm granted">Dashboard</span>
+                        <span class="perm granted">Share</span>
+                        <span class="perm granted">Admin Panel</span>
+                    </div>
+                </div>
+
+                <div class="role-card role-reception">
+                    <div class="role-icon">📋</div>
+                    <h4>Reception</h4>
+                    <p>Document management access. Can upload, edit, redact, and share documents.</p>
+                    <div class="role-permissions">
+                        <span class="perm granted">Upload</span>
+                        <span class="perm granted">Edit</span>
+                        <span class="perm denied">Dashboard</span>
+                        <span class="perm granted">Share</span>
+                        <span class="perm denied">Admin Panel</span>
+                    </div>
+                </div>
+
+                <div class="role-card role-doctor">
+                    <div class="role-icon">👨‍⚕️</div>
+                    <h4>Doctor</h4>
+                    <p>View-only access to dashboard and analytics. Cannot upload or modify documents.</p>
+                    <div class="role-permissions">
+                        <span class="perm denied">Upload</span>
+                        <span class="perm denied">Edit</span>
+                        <span class="perm granted">Dashboard</span>
+                        <span class="perm denied">Share</span>
+                        <span class="perm denied">Admin Panel</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Toggle create form
+        const toggleBtn = document.getElementById('toggleCreateForm');
+        const formBody = document.getElementById('createFormBody');
+
+        toggleBtn.addEventListener('click', function () {
+            const isHidden = formBody.style.display === 'none';
+            formBody.style.display = isHidden ? 'block' : 'none';
+            toggleBtn.querySelector('.show-text').style.display = isHidden ? 'none' : 'inline';
+            toggleBtn.querySelector('.hide-text').style.display = isHidden ? 'inline' : 'none';
+        });
+
+        // Role permissions preview
+        const roleSelect = document.getElementById('role');
+        const permissionsPreview = document.getElementById('permissionsPreview');
+
+        const rolePermissions = {
+            'admin': {
+                'Upload': true, 'Edit': true, 'Dashboard': true, 'Share': true, 'Admin Panel': true
+            },
+            'reception': {
+                'Upload': true, 'Edit': true, 'Dashboard': false, 'Share': true, 'Admin Panel': false
+            },
+            'doctor': {
+                'Upload': false, 'Edit': false, 'Dashboard': true, 'Share': false, 'Admin Panel': false
+            }
+        };
+
+        roleSelect.addEventListener('change', function () {
+            const role = this.value;
+            if (role && rolePermissions[role]) {
+                const perms = rolePermissions[role];
+                let html = '<div class="perm-tags">';
+                for (const [perm, granted] of Object.entries(perms)) {
+                    html += `<span class="perm ${granted ? 'granted' : 'denied'}">
+                    ${granted ? '✅' : '❌'} ${perm}
+                </span>`;
+                }
+                html += '</div>';
+                permissionsPreview.innerHTML = html;
+            } else {
+                permissionsPreview.innerHTML = '<p class="text-muted">Select a role to see permissions</p>';
+            }
+        });
+
+        // Filter users
+        const roleFilter = document.getElementById('roleFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const userRows = document.querySelectorAll('.user-row');
+
+        function filterUsers() {
+            const selectedRole = roleFilter.value;
+            const selectedStatus = statusFilter.value;
+
+            userRows.forEach(row => {
+                const role = row.dataset.role;
+                const status = row.dataset.status;
+
+                const roleMatch = !selectedRole || role === selectedRole;
+                const statusMatch = !selectedStatus || status === selectedStatus;
+
+                row.style.display = (roleMatch && statusMatch) ? '' : 'none';
+            });
+        }
+
+        roleFilter.addEventListener('change', filterUsers);
+        statusFilter.addEventListener('change', filterUsers);
+    });
+</script>
+{% endblock %}

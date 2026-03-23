@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}
+{% if error %}Access Denied{% elif requires_pin %}Enter PIN{% else %}Shared Document{% endif %} - SecureDoc AI
+{% endblock %}
+
+{% block body_class %}share-page{% endblock %}
+
+{% block public_content %}
+<div class="share-container">
+    <!-- Logo Header -->
+    <div class="share-header">
+        <div class="share-logo">
+            <span class="logo-icon">🏥</span>
+            <span class="logo-text">SecureDoc AI</span>
+        </div>
+    </div>
+
+    {% if error %}
+    <!-- Error State -->
+    <div class="share-card error-card">
+        <div class="card-icon">
+            {% if expired %}⏰{% else %}🔒{% endif %}
+        </div>
+        <h1 class="card-title">
+            {% if expired %}Link Expired{% else %}Access Denied{% endif %}
+        </h1>
+        <p class="card-description">
+            {% if expired %}
+            This share link has expired. Please request a new link from the sender.
+            {% else %}
+            This share link is invalid or has been deactivated.
+            {% endif %}
+        </p>
+        <a href="{{ url_for('login') }}" class="btn btn-primary">
+            Go to Login
+        </a>
+    </div>
+
+    {% elif requires_pin %}
+    <!-- PIN Entry -->
+    <div class="share-card pin-card">
+        <div class="card-icon">🔐</div>
+        <h1 class="card-title">PIN Required</h1>
+        <p class="card-description">
+            This document is protected. Enter the 4-digit PIN to access.
+        </p>
+
+        <form class="pin-form" id="pinForm">
+            <div class="pin-input-group">
+                <input type="text" class="pin-digit" maxlength="1" pattern="[0-9]" inputmode="numeric" autofocus>
+                <input type="text" class="pin-digit" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                <input type="text" class="pin-digit" maxlength="1" pattern="[0-9]" inputmode="numeric">
+                <input type="text" class="pin-digit" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            </div>
+
+            <div class="pin-error" id="pinError" style="display:none;">
+                <span>❌</span> Incorrect PIN. Please try again.
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="verifyPinBtn">
+                <span class="btn-text">Verify PIN</span>
+                <span class="btn-loader" style="display:none;">
+                    <span class="spinner-sm"></span>
+                </span>
+            </button>
+        </form>
+
+        <div class="pin-help">
+            <p>Don't have the PIN? Contact the person who shared this document.</p>
+        </div>
+    </div>
+
+    {% elif show_document %}
+    <!-- Document View -->
+    <div class="share-card document-card">
+        <div class="document-header">
+            <div class="doc-icon">
+                {% if document.file_type == 'pdf' %}📕
+                {% elif document.file_type in ['png', 'jpg', 'jpeg'] %}🖼️
+                {% else %}📄{% endif %}
+            </div>
+            <div class="doc-info">
+                <h1 class="doc-title">{{ document.original_filename }}</h1>
+                <p class="doc-meta">
+                    <span class="format-badge">{{ document.file_type|upper }}</span>
+                    <span class="size">{{ "%.2f"|format(document.file_size / 1024) }} KB</span>
+                    {% if redacted_document %}
+                    <span class="badge badge-success">🔒 Redacted</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="document-preview-wrapper">
+            {% if document.file_type in ['png', 'jpg', 'jpeg', 'bmp'] %}
+            <div class="image-preview">
+                <img src="{{ url_for('download_share', token=share.token) }}" alt="Document">
+            </div>
+            {% elif document.file_type == 'pdf' %}
+            <div class="pdf-notice">
+                <div class="notice-icon">📕</div>
+                <h3>PDF Document</h3>
+                <p>Click download to view the full document</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="document-actions">
+            <a href="{{ url_for('download_share', token=share.token) }}" class="btn btn-primary btn-lg" download>
+                <span>📥</span> Download Document
+            </a>
+        </div>
+
+        <div class="share-info">
+            <div class="info-item">
+                <span class="info-icon">🔗</span>
+                <span class="info-label">Access Count:</span>
+                <span class="info-value">{{ share.access_count }}</span>
+            </div>
+            {% if share.expires_at and not share.never_expires %}
+            <div class="info-item">
+                <span class="info-icon">⏰</span>
+                <span class="info-label">Expires:</span>
+                <span class="info-value">{{ share.expires_at[:16] }}</span>
+            </div>
+            {% elif share.never_expires %}
+            <div class="info-item">
+                <span class="info-icon">♾️</span>
+                <span class="info-label">Expiry:</span>
+                <span class="info-value">Never</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Footer -->
+    <div class="share-footer">
+        <p>🔒 Secured by SecureDoc AI | Healthcare Document Privacy System</p>
+        <p class="footer-sub">AES-256 Encrypted | Raspberry Pi 5</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if requires_pin %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const pinDigits = document.querySelectorAll('.pin-digit');
+        const pinForm = document.getElementById('pinForm');
+        const pinError = document.getElementById('pinError');
+        const verifyBtn = document.getElementById('verifyPinBtn');
+        const token = '{{ token }}';
+
+        // Auto-focus next input
+        pinDigits.forEach((input, index) => {
+            input.addEventListener('input', function (e) {
+                // Only allow digits
+                this.value = this.value.replace(/[^0-9]/g, '');
+
+                if (this.value.length === 1 && index < pinDigits.length - 1) {
+                    pinDigits[index + 1].focus();
+                }
+
+                // Auto-submit when all digits entered
+                if (index === pinDigits.length - 1 && this.value.length === 1) {
+                    const pin = Array.from(pinDigits).map(d => d.value).join('');
+                    if (pin.length === 4) {
+                        submitPin(pin);
+                    }
+                }
+            });
+
+            // Handle backspace
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Backspace' && this.value === '' && index > 0) {
+                    pinDigits[index - 1].focus();
+                }
+            });
+
+            // Handle paste
+            input.addEventListener('paste', function (e) {
+                e.preventDefault();
+                const paste = (e.clipboardData || window.clipboardData).getData('text');
+                const digits = paste.replace(/[^0-9]/g, '').slice(0, 4).split('');
+
+                digits.forEach((digit, i) => {
+                    if (pinDigits[i]) {
+                        pinDigits[i].value = digit;
+                    }
+                });
+
+                if (digits.length === 4) {
+                    submitPin(digits.join(''));
+                } else if (digits.length > 0) {
+                    pinDigits[Math.min(digits.length, 3)].focus();
+                }
+            });
+        });
+
+        // Form submit
+        pinForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const pin = Array.from(pinDigits).map(d => d.value).join('');
+            if (pin.length === 4) {
+                submitPin(pin);
+            }
+        });
+
+        // Submit PIN
+        async function submitPin(pin) {
+            pinError.style.display = 'none';
+            verifyBtn.disabled = true;
+            verifyBtn.querySelector('.btn-text').style.display = 'none';
+            verifyBtn.querySelector('.btn-loader').style.display = 'inline-flex';
+
+            try {
+                const formData = new FormData();
+                formData.append('pin', pin);
+
+                const response = await fetch(`/share/${token}/verify`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    window.location.href = data.redirect;
+                } else {
+                    throw new Error(data.message || 'Invalid PIN');
+                }
+
+            } catch (error) {
+                pinError.textContent = '❌ ' + error.message;
+                pinError.style.display = 'block';
+
+                // Clear inputs
+                pinDigits.forEach(d => d.value = '');
+                pinDigits[0].focus();
+
+                // Shake animation
+                document.querySelector('.pin-input-group').classList.add('shake');
+                setTimeout(() => {
+                    document.querySelector('.pin-input-group').classList.remove('shake');
+                }, 500);
+            } finally {
+                verifyBtn.disabled = false;
+                verifyBtn.querySelector('.btn-text').style.display = 'inline';
+                verifyBtn.querySelector('.btn-loader').style.display = 'none';
+            }
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

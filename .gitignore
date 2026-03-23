@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Flask
+instance/
+.webassets-cache
+
+# Database
+database/*.db
+database/*.db-journal
+database/*.db-wal
+*.sqlite
+*.sqlite3
+
+# Uploads and processed files
+uploads/*
+processed/*
+!uploads/.gitkeep
+!processed/.gitkeep
+
+# Logs
+*.log
+securedoc.log
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.temp
+fix_magic.py
+
+# Models (Ollama stores these separately)
+*.gguf
+*.bin
